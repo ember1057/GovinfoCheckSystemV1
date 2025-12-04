@@ -1,0 +1,80 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">角色管理</div>
+  <div class="layui-card-body">
+    <button type="button" class="layui-btn layui-btn-normal" id="add-role-btn">添加角色</button>
+    
+    <table class="layui-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>角色名</th>
+          <th>默认</th>
+          <th>操作</th>
+        </tr> 
+      </thead>
+      <tbody>
+        {% for role in roles %}
+        <tr>
+          <td>{{ role.id }}</td>
+          <td>{{ role.name }}</td>
+          <td>
+             {% if role.name == 'Administrator' or role.name == 'User' %}
+             <span class="layui-badge layui-bg-blue">是</span>
+             {% else %}
+             <span class="layui-badge layui-bg-gray">否</span>
+             {% endif %}
+          </td>
+          <td>
+            {% if role.name != 'Administrator' and role.name != 'User' %}
+            <a href="{{ url_for('admin.delete_role', role_id=role.id) }}" class="layui-btn layui-btn-danger layui-btn-xs" onclick="return confirm('确定要删除吗？')">删除</a>
+            {% else %}
+            <button class="layui-btn layui-btn-disabled layui-btn-xs">默认系统角色</button>
+            {% endif %}
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 添加角色弹窗模板 -->
+<div id="add-role-modal" style="display: none; padding: 20px;">
+  <form class="layui-form" action="{{ url_for('admin.add_role') }}" method="POST">
+    <div class="layui-form-item">
+      <label class="layui-form-label">角色名</label>
+      <div class="layui-input-block">
+        <input type="text" name="name" required lay-verify="required" placeholder="请输入角色名" autocomplete="off" class="layui-input">
+      </div>
+    </div>
+    <div class="layui-form-item">
+      <div class="layui-input-block">
+        <button class="layui-btn" lay-submit lay-filter="formDemo">立即提交</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+layui.use(['layer', 'form'], function(){
+  var layer = layui.layer
+  ,form = layui.form
+  ,$ = layui.$;
+  
+  $('#add-role-btn').on('click', function(){
+    layer.open({
+      type: 1,
+      title: '添加角色',
+      content: $('#add-role-modal'),
+      area: ['400px', '200px'],
+      success: function(layero, index){
+        form.render();
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

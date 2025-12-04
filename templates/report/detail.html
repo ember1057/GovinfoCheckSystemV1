@@ -1,0 +1,44 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">报告详情</div>
+  <div class="layui-card-body">
+    <h2 style="text-align: center; margin-bottom: 20px;">{{ report.title }}</h2>
+    
+    <div class="layui-row layui-col-space15" style="margin-bottom: 20px; color: #999;">
+      <div class="layui-col-md4">
+        生成时间：{{ report.created_at }}
+      </div>
+      <div class="layui-col-md4">
+        生成人：{{ report.user.username }}
+      </div>
+      <div class="layui-col-md4">
+        来源：{{ report.source or '未知' }}
+      </div>
+    </div>
+    
+    <hr>
+    
+    {% if report.cover_url %}
+    <div style="text-align: center; margin: 20px 0;">
+      <img src="{{ report.cover_url }}" style="max-width: 100%; max-height: 300px;">
+    </div>
+    {% endif %}
+    
+    <div class="report-content" style="line-height: 1.8; font-size: 16px;">
+      {{ report.content }}
+    </div>
+    
+    {% if report.original_url %}
+    <div style="margin-top: 30px;">
+      <a href="{{ report.original_url }}" target="_blank" class="layui-btn layui-btn-primary">查看原文</a>
+    </div>
+    {% endif %}
+    
+    <div style="margin-top: 30px; text-align: center;">
+      <a href="{{ url_for('report.list') }}" class="layui-btn layui-btn-normal">返回列表</a>
+    </div>
+  </div>
+</div>
+{% endblock %}

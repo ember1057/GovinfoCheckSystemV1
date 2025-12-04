@@ -1,0 +1,36 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">系统设置</div>
+  <div class="layui-card-body">
+    <form class="layui-form" action="" method="POST" style="width: 500px;">
+      <div class="layui-form-item">
+        <label class="layui-form-label">应用名称</label>
+        <div class="layui-input-block">
+          <input type="text" name="app_name" value="{{ settings.get('app_name', '') }}" placeholder="请输入应用名称" autocomplete="off" class="layui-input">
+        </div>
+      </div>
+      
+      <div class="layui-form-item">
+        <label class="layui-form-label">LOGO URL</label>
+        <div class="layui-input-block">
+          <input type="text" name="app_logo" value="{{ settings.get('app_logo', '') }}" placeholder="请输入LOGO图片地址" autocomplete="off" class="layui-input">
+        </div>
+      </div>
+      
+      <div class="layui-form-item">
+        <div class="layui-input-block">
+          <button class="layui-btn" lay-submit lay-filter="formDemo">保存设置</button>
+        </div>
+      </div>
+    </form>
+  </div>
+</div>
+
+<script>
+layui.use('form', function(){
+  var form = layui.form;
+});
+</script>
+{% endblock %}

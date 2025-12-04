@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">数据采集</div>
+  <div class="layui-card-body">
+    <form class="layui-form" action="{{ url_for('crawler.index') }}" method="POST">
+      <div class="layui-form-item">
+        <div class="layui-inline">
+          <label class="layui-form-label">关键字</label>
+          <div class="layui-input-inline" style="width: 300px;">
+            <input type="text" name="keyword" required lay-verify="required" placeholder="请输入搜索关键字" autocomplete="off" class="layui-input" value="{{ keyword }}">
+          </div>
+        </div>
+        <div class="layui-inline">
+          <button class="layui-btn" lay-submit lay-filter="formDemo">开始采集</button>
+        </div>
+      </div>
+    </form>
+    
+    <hr>
+    
+    {% if results %}
+    <table class="layui-table">
+      <colgroup>
+        <col width="100">
+        <col width="200">
+        <col>
+        <col width="150">
+        <col width="100">
+      </colgroup>
+      <thead>
+        <tr>
+          <th>封面</th>
+          <th>标题</th>
+          <th>概要</th>
+          <th>来源</th>
+          <th>操作</th>
+        </tr> 
+      </thead>
+      <tbody>
+        {% for item in results %}
+        <tr>
+          <td>
+            {% if item.cover %}
+            <img src="{{ item.cover }}" style="width: 80px; height: 60px; object-fit: cover;">
+            {% else %}
+            <span class="layui-badge layui-bg-gray">无封面</span>
+            {% endif %}
+          </td>
+          <td><a href="{{ item.original_url }}" target="_blank" style="color: #01AAED;">{{ item.title }}</a></td>
+          <td>{{ item.abstract }}</td>
+          <td>{{ item.source }}</td>
+          <td>
+            <button class="layui-btn layui-btn-xs save-btn" 
+                    data-title="{{ item.title }}"
+                    data-abstract="{{ item.abstract }}"
+                    data-cover="{{ item.cover }}"
+                    data-url="{{ item.original_url }}"
+                    data-source="{{ item.source }}"
+                    data-keyword="{{ keyword }}">
+              入库
+            </button>
+          </td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+    {% endif %}
+  </div>
+</div>
+
+<script>
+layui.use(['layer', 'form'], function(){
+  var layer = layui.layer
+  ,form = layui.form
+  ,$ = layui.$;
+  
+  $('.save-btn').on('click', function(){
+    var btn = $(this);
+    var data = {
+      title: btn.data('title'),
+      abstract: btn.data('abstract'),
+      cover: btn.data('cover'),
+      original_url: btn.data('url'),
+      source: btn.data('source'),
+      keyword: btn.data('keyword')
+    };
+    
+    var loadIndex = layer.load(2);
+    
+    $.post("{{ url_for('crawler.save') }}", data, function(res){
+      layer.close(loadIndex);
+      if(res.status === 'success'){
+        layer.msg(res.message, {icon: 1});
+        btn.addClass('layui-btn-disabled').attr('disabled', true).text('已入库');
+      } else {
+        layer.msg('保存失败', {icon: 2});
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

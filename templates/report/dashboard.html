@@ -1,0 +1,104 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-row layui-col-space15">
+  <div class="layui-col-md6">
+    <div class="layui-card">
+      <div class="layui-card-header">舆情趋势分析</div>
+      <div class="layui-card-body">
+        <div id="chart1" style="width: 100%;height:400px;"></div>
+      </div>
+    </div>
+  </div>
+  <div class="layui-col-md6">
+    <div class="layui-card">
+      <div class="layui-card-header">舆情来源分布</div>
+      <div class="layui-card-body">
+        <div id="chart2" style="width: 100%;height:400px;"></div>
+      </div>
+    </div>
+  </div>
+</div>
+
+<script src="{{ url_for('static', filename='js/echarts.min.js') }}"></script>
+<script>
+// 基于准备好的dom，初始化echarts实例
+var myChart1 = echarts.init(document.getElementById('chart1'));
+var myChart2 = echarts.init(document.getElementById('chart2'));
+
+// 指定图表的配置项和数据
+var option1 = {
+  tooltip: {
+    trigger: 'axis'
+  },
+  xAxis: {
+    type: 'category',
+    data: ['Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat', 'Sun']
+  },
+  yAxis: {
+    type: 'value'
+  },
+  series: [
+    {
+      data: [150, 230, 224, 218, 135, 147, 260],
+      type: 'line',
+      smooth: true
+    }
+  ]
+};
+
+var option2 = {
+  tooltip: {
+    trigger: 'item'
+  },
+  legend: {
+    top: '5%',
+    left: 'center'
+  },
+  series: [
+    {
+      name: 'Access From',
+      type: 'pie',
+      radius: ['40%', '70%'],
+      avoidLabelOverlap: false,
+      itemStyle: {
+        borderRadius: 10,
+        borderColor: '#fff',
+        borderWidth: 2
+      },
+      label: {
+        show: false,
+        position: 'center'
+      },
+      emphasis: {
+        label: {
+          show: true,
+          fontSize: 40,
+          fontWeight: 'bold'
+        }
+      },
+      labelLine: {
+        show: false
+      },
+      data: [
+        { value: 1048, name: '微博' },
+        { value: 735, name: '微信' },
+        { value: 580, name: '新闻门户' },
+        { value: 484, name: '论坛' },
+        { value: 300, name: '其他' }
+      ]
+    }
+  ]
+};
+
+// 使用刚指定的配置项和数据显示图表。
+myChart1.setOption(option1);
+myChart2.setOption(option2);
+
+// 响应式
+window.onresize = function() {
+    myChart1.resize();
+    myChart2.resize();
+};
+</script>
+{% endblock %}

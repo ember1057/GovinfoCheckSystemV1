@@ -1,0 +1,83 @@
+{% extends "base.html" %}
+
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">最新报告列表</div>
+  <div class="layui-card-body">
+    <button type="button" class="layui-btn layui-btn-normal" id="add-report-btn">生成新报告</button>
+    
+    <table class="layui-table">
+      <thead>
+        <tr>
+          <th>ID</th>
+          <th>标题</th>
+          <th>生成时间</th>
+          <th>生成人</th>
+          <th>操作</th>
+        </tr> 
+      </thead>
+      <tbody>
+        {% for report in reports %}
+        <tr>
+          <td>{{ report.id }}</td>
+          <td>{{ report.title }}</td>
+          <td>{{ report.created_at }}</td>
+          <td>{{ report.user.username }}</td>
+          <td>
+            <a href="{{ url_for('report.detail', report_id=report.id) }}" class="layui-btn layui-btn-xs layui-btn-primary">查看</a>
+            <a href="{{ url_for('report.delete_report', report_id=report.id) }}" class="layui-btn layui-btn-danger layui-btn-xs" onclick="return confirm('确定要删除吗？')">删除</a>
+          </td>
+        </tr>
+        {% else %}
+        <tr>
+          <td colspan="5" style="text-align: center;">暂无报告</td>
+        </tr>
+        {% endfor %}
+      </tbody>
+    </table>
+  </div>
+</div>
+
+<!-- 生成报告弹窗模板 -->
+<div id="add-report-modal" style="display: none; padding: 20px;">
+  <form class="layui-form" action="{{ url_for('report.add_report') }}" method="POST">
+    <div class="layui-form-item">
+      <label class="layui-form-label">报告标题</label>
+      <div class="layui-input-block">
+        <input type="text" name="title" required lay-verify="required" placeholder="请输入报告标题" autocomplete="off" class="layui-input">
+      </div>
+    </div>
+    <div class="layui-form-item layui-form-text">
+      <label class="layui-form-label">报告内容</label>
+      <div class="layui-input-block">
+        <textarea name="content" placeholder="请输入报告内容摘要" class="layui-textarea" required lay-verify="required"></textarea>
+      </div>
+    </div>
+    <div class="layui-form-item">
+      <div class="layui-input-block">
+        <button class="layui-btn" lay-submit lay-filter="formDemo">立即生成</button>
+      </div>
+    </div>
+  </form>
+</div>
+
+<script>
+layui.use(['layer', 'form'], function(){
+  var layer = layui.layer
+  ,form = layui.form
+  ,$ = layui.$;
+  
+  $('#add-report-btn').on('click', function(){
+    layer.open({
+      type: 1,
+      title: '生成新报告',
+      content: $('#add-report-modal'),
+      area: ['600px', '400px'],
+      success: function(layero, index){
+        form.render();
+      }
+    });
+  });
+});
+</script>
+{% endblock %}

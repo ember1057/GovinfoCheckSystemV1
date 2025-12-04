@@ -1,0 +1,11 @@
+__pycache__/
+*.pyc
+.env
+venv/
+.idea/
+.vscode/
+instance/
+.pytest_cache/
+crawler_results.json
+*.log
+.DS_Store
