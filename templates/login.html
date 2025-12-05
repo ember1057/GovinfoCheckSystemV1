@@ -1,0 +1,38 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>登录</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='layui/css/layui.css') }}">
+<style>
+body{background:#0b1020;} .card{width:380px;margin:8% auto;background:#111827;border-radius:12px;padding:24px;color:#cbd5e1;box-shadow:0 10px 30px rgba(0,0,0,.4);} .title{color:#e5e7eb;font-size:20px;margin-bottom:18px}
+</style>
+</head>
+<body>
+<div class="card">
+  <div class="title">账户登录</div>
+  {% if error %}<div class="layui-alert" style="margin-bottom:12px;color:#fca5a5;">{{ error }}</div>{% endif %}
+  <form class="layui-form" method="post">
+    <div class="layui-form-item">
+      <label class="layui-form-label">用户名</label>
+      <div class="layui-input-block">
+        <input type="text" name="username" required placeholder="请输入用户名" autocomplete="username" class="layui-input">
+      </div>
+    </div>
+    <div class="layui-form-item">
+      <label class="layui-form-label">密码</label>
+      <div class="layui-input-block">
+        <input type="password" name="password" required placeholder="请输入密码" autocomplete="current-password" class="layui-input">
+      </div>
+    </div>
+    <div class="layui-form-item">
+      <button class="layui-btn layui-btn-normal" style="width:100%;" lay-submit>登录</button>
+    </div>
+  </form>
+  <div style="text-align:center;color:#64748b;">© 2025</div>
+</div>
+<script src="{{ url_for('static', filename='layui/layui.js') }}"></script>
+<script>layui.use(function(){})</script>
+</body>
+</html>
+

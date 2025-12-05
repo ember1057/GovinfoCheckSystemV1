@@ -1,0 +1,14 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-row">
+  <div class="layui-col-md6">
+    <div class="layui-card">
+      <div class="layui-card-header">系统框架已启动</div>
+      <div class="layui-card-body">
+        <span class="layui-badge">版本 {{ version }}</span>
+        <span class="layui-badge layui-bg-blue" style="margin-left:8px;">角色 {{ role }}</span>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}

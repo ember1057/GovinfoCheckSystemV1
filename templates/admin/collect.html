@@ -1,0 +1,178 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">数据采集管理</div>
+  <div class="layui-card-body">
+    <form class="layui-form" id="collectForm">
+      <div class="layui-form-item">
+        <div class="layui-inline">
+          <input type="text" id="keyword" required placeholder="输入关键字或需求" class="layui-input" style="width:320px;">
+        </div>
+        <div class="layui-inline">
+          <select id="source" class="layui-select" style="width:140px;">
+            <option value="baidu" selected>百度</option>
+            <option value="xinhua">新华</option>
+          </select>
+        </div>
+        <div class="layui-inline">
+          <input type="number" id="startPn" value="0" placeholder="起始pn(0/10/20...)" class="layui-input" style="width:140px;">
+        </div>
+        <div class="layui-inline">
+          <input type="number" id="pages" value="2" placeholder="页数" class="layui-input" style="width:100px;">
+        </div>
+        <div class="layui-inline">
+          <button type="submit" class="layui-btn layui-btn-normal">开始采集</button>
+        </div>
+      </div>
+    </form>
+    <div class="layui-progress" lay-showPercent="true" lay-filter="crawlProgress" style="margin-bottom:10px;">
+      <div class="layui-progress-bar" lay-percent="0%" id="progressBar"></div>
+    </div>
+    <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;">
+      <button class="layui-btn" id="btnSelectAll">全选</button>
+      <button class="layui-btn" id="btnInvert">反选</button>
+      <button class="layui-btn" id="btnClear">清空选择</button>
+      <button class="layui-btn" id="btnSaveSelected">保存选中</button>
+      <button class="layui-btn" id="btnLoadSaved">加载已保存</button>
+      <span id="count" style="margin-left:10px;"></span>
+      <span id="selCount" style="color:#64748b;"></span>
+    </div>
+    <div id="grid" class="layui-row" style="gap:12px;display:flex;flex-wrap:wrap;"></div>
+  </div>
+</div>
+<script>
+async function crawlPages(q, pn, pages){
+  const items = [];
+  pages = Math.max(1, parseInt(pages||1, 10));
+  let element = null; layui.use('element', function(){ element = layui.element });
+  for(let i=0;i<pages;i++){
+    const curPn = pn + i*10;
+    const src = document.getElementById('source').value;
+    const url = src === 'xinhua' ? `/api/crawl_xinhua?q=${encodeURIComponent(q)}&limit=50` : `/api/crawl?q=${encodeURIComponent(q)}&pn=${curPn}&pages=1`;
+    const res = await fetch(url);
+    const data = await res.json();
+    (data.items||[]).forEach(it=>items.push(it));
+    const pct = Math.round(((i+1)/pages)*100);
+    const bar = document.getElementById('progressBar');
+    bar.style.width = pct+'%';
+    bar.setAttribute('lay-percent', pct+'%');
+    if(element && element.progress){ element.progress('crawlProgress', pct+'%'); }
+  }
+  return items;
+}
+function renderGrid(items){
+  const grid = document.getElementById('grid');
+  grid.innerHTML = '';
+  items.forEach((it,idx)=>{
+    const card = document.createElement('div');
+    card.className = 'layui-card';
+    card.style = 'width:280px;cursor:pointer;';
+    const placeholder = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAGGwJ/lqjVYwAAAABJRU5ErkJggg==';
+    const imgSrc = it.cover_url || placeholder;
+    const img = `<a href="${it.origin_url||'#'}" target="_blank"><img src="${imgSrc}" onerror="this.src='${placeholder}';this.onerror=null;" style="width:100%;height:160px;object-fit:cover;"/></a>`;
+    const status = it.deep_fetched ? '<span class="layui-badge">已深度</span>' : '<span class="layui-badge layui-bg-orange">未深度</span>';
+    card.innerHTML = `
+      <div class="layui-card-header">
+        <input type="checkbox" class="sel" data-idx="${idx}" title="选择"> ${status}
+      </div>
+      <div class="layui-card-body">
+        ${img}
+        <div style="margin-top:8px;font-weight:600;">${it.title||''}</div>
+        <div style="color:#64748b;">${it.source||''}</div>
+        <div style="margin-top:8px;"><button class="layui-btn layui-btn-sm" data-action="deep" data-idx="${idx}">深度采集</button></div>
+      </div>
+    `;
+    grid.appendChild(card);
+    // click card toggles selection
+    card.addEventListener('click', (ev)=>{
+      const cb = card.querySelector('.sel');
+      if(ev.target && ev.target.tagName.toLowerCase() === 'button') return;
+      cb.checked = !cb.checked; updateSelCount();
+      card.style.boxShadow = cb.checked ? '0 0 0 2px #5FB878 inset' : '';
+    });
+  });
+}
+let lastItems = [];
+document.getElementById('collectForm').addEventListener('submit', async function(e){
+  e.preventDefault();
+  const q = document.getElementById('keyword').value.trim();
+  const pn = parseInt(document.getElementById('startPn').value||'0',10);
+  const pages = parseInt(document.getElementById('pages').value||'1',10);
+  document.getElementById('progressBar').style.width = '0%';
+  lastItems = await crawlPages(q, pn, pages);
+  document.getElementById('count').innerText = '结果数：'+lastItems.length;
+  renderGrid(lastItems);
+  updateSelCount();
+});
+document.getElementById('grid').addEventListener('click', async function(e){
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  if(btn.dataset.action === 'deep'){
+    const idx = parseInt(btn.dataset.idx,10);
+    const it = lastItems[idx];
+    const q = document.getElementById('keyword').value.trim();
+    btn.classList.add('layui-btn-disabled'); btn.innerText = '采集中...';
+    const r = await fetch('/admin/collect/deep', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({origin_url: it.origin_url, keyword: q, title: it.title})});
+    const d = await r.json();
+    btn.classList.remove('layui-btn-disabled'); btn.innerText = '深度采集';
+    if(d.final_url){ it.origin_url = d.final_url; it.deep_fetched = 1; renderGrid(lastItems); layer.msg('深度采集完成'); }
+    if(d.content){
+      layer.open({
+        type: 1,
+        title: '深度采集内容',
+        area: ['720px','540px'],
+        content: `<div style="padding:12px;overflow:auto;height:420px;white-space:pre-wrap;">${(d.content||'').replace(/[<>]/g, c=>({'<':'&lt;','>':'&gt;'}[c]))}</div>
+                  <div style="padding:12px;"><button id="btnStoreDetail" class="layui-btn">保存详细</button></div>`
+      });
+      setTimeout(()=>{
+        const btn = document.getElementById('btnStoreDetail');
+        if(btn){
+          btn.onclick = async ()=>{
+            const rs = await fetch('/admin/collect/deep/store', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id: d.id, origin_url: d.final_url, content: d.content})});
+            const jd = await rs.json();
+            layer.msg(jd.stored ? '已保存详细' : '保存失败');
+          };
+        }
+      }, 10);
+    }
+  }
+});
+document.getElementById('btnSaveSelected').addEventListener('click', async function(){
+  const q = document.getElementById('keyword').value.trim();
+  const idxs = Array.from(document.querySelectorAll('.sel')).filter(x=>x.checked).map(x=>parseInt(x.dataset.idx,10));
+  const items = idxs.map(i=>lastItems[i]);
+  const r = await fetch('/admin/collect/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({keyword:q, items})});
+  const d = await r.json();
+  layer.msg('新增 '+(d.inserted||0)+' 条，更新 '+(d.updated||0)+' 条');
+  updateSelCount();
+});
+document.getElementById('btnLoadSaved').addEventListener('click', async function(){
+  const r = await fetch('/admin/collect/list');
+  const d = await r.json();
+  lastItems = d.items||[]; renderGrid(lastItems); document.getElementById('count').innerText = '结果数：'+lastItems.length;
+  updateSelCount();
+});
+
+function updateSelCount(){
+  const c = Array.from(document.querySelectorAll('.sel')).filter(x=>x.checked).length;
+  document.getElementById('selCount').innerText = '已选：'+c;
+}
+document.getElementById('btnSelectAll').onclick = function(){
+  document.querySelectorAll('.sel').forEach(cb=>cb.checked=true);
+  document.querySelectorAll('#grid .layui-card').forEach(card=>{ card.style.boxShadow = '0 0 0 2px #5FB878 inset'; });
+  updateSelCount();
+};
+document.getElementById('btnInvert').onclick = function(){
+  document.querySelectorAll('.sel').forEach(cb=>cb.checked=!cb.checked);
+  document.querySelectorAll('#grid .layui-card').forEach(card=>{
+    const cb = card.querySelector('.sel'); card.style.boxShadow = cb.checked ? '0 0 0 2px #5FB878 inset' : '';
+  });
+  updateSelCount();
+};
+document.getElementById('btnClear').onclick = function(){
+  document.querySelectorAll('.sel').forEach(cb=>cb.checked=false);
+  document.querySelectorAll('#grid .layui-card').forEach(card=>{ card.style.boxShadow = ''; });
+  updateSelCount();
+};
+</script>
+{% endblock %}

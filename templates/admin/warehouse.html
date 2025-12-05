@@ -1,0 +1,158 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">数据仓库管理</div>
+  <div class="layui-card-body">
+    <div style="margin-bottom:10px;display:flex;gap:8px;align-items:center;">
+      <input type="text" id="kw" placeholder="按关键词或标题筛选" class="layui-input" style="width:320px;">
+      <button class="layui-btn" id="btnQuery">查询</button>
+      <button class="layui-btn layui-btn-normal" id="btnAnalyzeBatch">AI解析（预留）</button>
+      <button class="layui-btn" id="btnAutoBind">自动关联规则</button>
+      <button class="layui-btn layui-btn-warm" id="btnDeepBatch">详细内容采集</button>
+      <span id="selCount" style="color:#64748b;"></span>
+    </div>
+    <table class="layui-table">
+      <thead>
+        <tr>
+          <th><input type="checkbox" id="selAll"></th><th>ID</th><th>关键词</th><th>标题</th><th>来源</th><th>封面</th><th>原始URL</th><th>规则绑定</th><th>深度状态</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+async function loadList(){
+  const kw = document.getElementById('kw').value.trim();
+  const r = await fetch(`/admin/warehouse/list?keyword=${encodeURIComponent(kw)}`);
+  const d = await r.json();
+  const items = d.items||[];
+  const tb = document.getElementById('tbody'); tb.innerHTML='';
+  const placeholder = 'data:image/png;base64,iVBORw0KGgoAAAANSUhEUgAAAAEAAAABCAYAAAAfFcSJAAAADUlEQVR42mP8/5+hHgAGGwJ/lqjVYwAAAABJRU5ErkJggg==';
+  items.forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td><input type="checkbox" class="sel" data-id="${it.id}"></td>
+      <td>${it.id}</td>
+      <td><input class="layui-input" data-f="keyword" data-id="${it.id}" value="${it.keyword||''}"></td>
+      <td><input class="layui-input" data-f="title" data-id="${it.id}" value="${it.title||''}"></td>
+      <td>
+        <div style="display:flex;gap:6px;align-items:center;">
+          <input class="layui-input" data-f="source" data-id="${it.id}" value="${it.source||''}" style="width:180px;">
+          <span class="layui-badge ${it.bound_rule_count>0?'':'layui-bg-gray'}">${it.source_display||''}</span>
+        </div>
+      </td>
+      <td>${(it.cover_url?`<img src="${it.cover_url}" onerror="this.src='${placeholder}';this.onerror=null;" style="height:40px;">`:'')}</td>
+      <td><a href="${it.origin_url}" target="_blank">打开</a></td>
+      <td>${(it.bound_rule_count>0?('<span>'+it.bound_sites+'</span>'):'')}</td>
+      <td>${(it.detail_count>0?'<span class="layui-badge">已采集</span>':'<span class="layui-badge layui-bg-orange">未采集</span>')}</td>
+      <td>
+        <button class="layui-btn layui-btn-sm" data-action="save" data-id="${it.id}">保存</button>
+        <button class="layui-btn layui-btn-danger layui-btn-sm" data-action="del" data-id="${it.id}">删除</button>
+        <button class="layui-btn layui-btn-sm" data-action="bind" data-id="${it.id}" data-source="${it.source||''}">绑定规则</button>
+        <button class="layui-btn layui-btn-warm layui-btn-sm" data-action="ai" data-id="${it.id}">AI解析</button>
+        <button class="layui-btn layui-btn-normal layui-btn-sm" data-action="preview" data-id="${it.id}">预览详细</button>
+        <button class="layui-btn layui-btn-primary layui-btn-sm" data-action="deep_one" data-id="${it.id}">详细采集</button>
+      </td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+document.getElementById('btnQuery').onclick = loadList;
+document.getElementById('btnAnalyzeBatch').onclick = function(){ layer.msg('AI解析批量入口预留'); };
+document.getElementById('btnAutoBind').onclick = async function(){
+  const ids = Array.from(document.querySelectorAll('.sel')).filter(x=>x.checked).map(x=>parseInt(x.dataset.id,10));
+  if(ids.length===0){ layer.msg('请先选择数据'); return; }
+  const r = await fetch('/admin/warehouse/auto_bind', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids})});
+  const d = await r.json();
+  if(d.bound_items>=0){ layer.msg('已自动关联 '+d.bound_items+' 条'); loadList(); }
+};
+document.getElementById('btnDeepBatch').onclick = async function(){
+  const ids = Array.from(document.querySelectorAll('.sel')).filter(x=>x.checked).map(x=>parseInt(x.dataset.id,10));
+  if(ids.length===0){ layer.msg('请先选择数据'); return; }
+  const r = await fetch('/admin/warehouse/deep_rule_batch', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({ids})});
+  const d = await r.json();
+  layer.msg('已处理 '+(d.processed||0)+' 条');
+  loadList(); updateSelCount();
+};
+document.addEventListener('change', function(e){
+  if(e.target && e.target.id==='selAll'){
+    const val = e.target.checked;
+    document.querySelectorAll('.sel').forEach(cb=>cb.checked=val);
+    updateSelCount();
+  } else if(e.target && e.target.classList.contains('sel')){
+    updateSelCount();
+  }
+});
+document.addEventListener('click', async function(e){
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  const id = btn.dataset.id;
+  if(btn.dataset.action==='save'){
+    const inputs = Array.from(document.querySelectorAll(`input[data-id='${id}']`));
+    const payload = { id };
+    inputs.forEach(i=>payload[i.dataset.f] = i.value.trim());
+    const r = await fetch('/admin/warehouse/update', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    layer.msg(d.updated? '已保存':'未修改');
+  } else if(btn.dataset.action==='del'){
+    const r = await fetch('/admin/warehouse/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+    const d = await r.json();
+    if(d.deleted){ layer.msg('已删除'); loadList(); }
+  } else if(btn.dataset.action==='ai'){
+    const r = await fetch('/admin/warehouse/analyze', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+    const d = await r.json();
+    layer.msg(d.message || 'AI解析入口预留');
+  } else if(btn.dataset.action==='bind'){
+    const id = btn.dataset.id;
+    const source = btn.dataset.source||'';
+    fetch(`/admin/rules/options?source=${encodeURIComponent(source)}`).then(r=>r.json()).then(d=>{
+      const box = document.createElement('div'); box.style='padding:12px;max-height:300px;overflow:auto;';
+      const items = d.items||[];
+      if(items.length===0){ box.innerHTML = '<div>无匹配规则，请前往规则库新增。</div>'; }
+      else {
+        box.innerHTML = items.map(it=>`<div><label><input type="checkbox" class="bind-opt" value="${it.id}"> ${it.site} </label></div>`).join('');
+        box.innerHTML += '<div style="margin-top:8px;"><button id="doBind" class="layui-btn">绑定</button></div>';
+      }
+      layer.open({
+        type:1, title:'绑定采集规则', area:['420px','380px'], content: box.outerHTML, success: function(){
+          const btn2 = document.getElementById('doBind'); if(!btn2) return;
+          btn2.onclick = async function(){
+            const rule_ids = Array.from(document.querySelectorAll('.bind-opt')).filter(x=>x.checked).map(x=>parseInt(x.value,10));
+            if(rule_ids.length===0){ layer.msg('请选择规则'); return; }
+            const r = await fetch('/admin/warehouse/bind_rules', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, rule_ids})});
+            const jd = await r.json();
+            if(jd.bound){ layer.msg('已绑定'); loadList(); }
+          };
+        }
+      });
+    });
+  } else if(btn.dataset.action==='preview'){
+    const r = await fetch(`/admin/warehouse/detail?id=${id}`);
+    const d = await r.json();
+    const safeTitle = (d.title||'').replace(/[<>]/g, c=>({'<':'&lt;','>':'&gt;'}[c]));
+    const safeContent = (d.content||'').replace(/[<>]/g, c=>({'<':'&lt;','>':'&gt;'}[c]));
+    layer.open({
+      type: 1,
+      title: '详细内容预览',
+      area: ['720px','540px'],
+      content: `<div style="padding:12px;">
+                  <div style="font-weight:600;">${safeTitle}</div>
+                  <div style="margin-top:8px;color:#64748b;"><a href="${d.final_url||'#'}" target="_blank">原文链接</a></div>
+                  <div style="margin-top:12px;height:380px;overflow:auto;white-space:pre-wrap;">${safeContent}</div>
+                </div>`
+    });
+  } else if(btn.dataset.action==='deep_one'){
+    const r = await fetch('/admin/warehouse/deep_rule_batch', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+    const d = await r.json();
+    layer.msg('已处理 '+(d.processed||0)+' 条');
+    loadList(); updateSelCount();
+  }
+});
+function updateSelCount(){
+  const c = Array.from(document.querySelectorAll('.sel')).filter(x=>x.checked).length;
+  document.getElementById('selCount').innerText = '已选：'+c;
+}
+loadList();
+</script>
+{% endblock %}

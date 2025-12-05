@@ -1,0 +1,37 @@
+<!doctype html>
+<html>
+<head>
+<meta charset="utf-8">
+<title>Govinfo Check System</title>
+<link rel="stylesheet" href="{{ url_for('static', filename='layui/css/layui.css') }}">
+</head>
+<body>
+<div class="layui-layout layui-layout-admin">
+  {% if session.get('user_id') %}
+  <div class="layui-header" style="background:#0f172a;">
+    <div class="layui-logo" style="color:#fff;">{{ app_name or '应用系统' }}</div>
+    <ul class="layui-nav layui-layout-left">
+      <li class="layui-nav-item"><a href="{{ url_for('main.index') }}">首页</a></li>
+      {% if session.get('role') == 'admin' %}
+      <li class="layui-nav-item"><a href="{{ url_for('admin.dashboard') }}">后台</a></li>
+      <li class="layui-nav-item"><a href="{{ url_for('admin.collect') }}">数据采集管理</a></li>
+      <li class="layui-nav-item"><a href="{{ url_for('admin.warehouse') }}">数据仓库管理</a></li>
+      <li class="layui-nav-item"><a href="{{ url_for('admin.rules') }}">采集规则库</a></li>
+      <li class="layui-nav-item"><a href="{{ url_for('admin.ai_engines_page') }}">AI引擎管理</a></li>
+      {% endif %}
+    </ul>
+    <ul class="layui-nav layui-layout-right">
+      <li class="layui-nav-item"><a href="{{ url_for('auth.logout') }}">退出</a></li>
+    </ul>
+  </div>
+  {% endif %}
+  <div class="layui-body" style="padding:20px;">
+    {% block content %}{% endblock %}
+  </div>
+</div>
+<script src="{{ url_for('static', filename='layui/layui.js') }}"></script>
+<script>
+layui.use(function(){});
+</script>
+</body>
+</html>

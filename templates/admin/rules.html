@@ -1,0 +1,124 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">采集规则库</div>
+  <div class="layui-card-body">
+    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;">
+      <input type="text" id="site" placeholder="站点域名，例如 news.cn" class="layui-input" style="width:220px;">
+      <input type="text" id="display_name" placeholder="规则名称（来源名称）" class="layui-input" style="width:220px;">
+      <input type="text" id="title_xpath" placeholder="标题xpath" class="layui-input" style="width:220px;">
+      <input type="text" id="content_xpath" placeholder="详细内容xpath" class="layui-input" style="width:260px;">
+      <input type="text" id="headers_json" placeholder='请求头JSON，如 {"User-Agent":"..."}' class="layui-input" style="width:320px;">
+      <textarea id="headers_raw" placeholder="粘贴原始headers文本（名称与值分行或 Name: Value 格式）" class="layui-textarea" style="width:640px;height:120px;"></textarea>
+      <button class="layui-btn" id="btnParse">解析headers</button>
+      <button class="layui-btn" id="btnAdd">新增规则</button>
+    </div>
+    <table class="layui-table">
+      <thead>
+        <tr>
+          <th>ID</th><th>站点</th><th>规则名称</th><th>标题xpath</th><th>内容xpath</th><th>请求头JSON</th><th>操作</th>
+        </tr>
+      </thead>
+      <tbody id="tbody"></tbody>
+    </table>
+  </div>
+</div>
+<script>
+async function loadRules(){
+  const r = await fetch('/admin/rules/list');
+  const d = await r.json();
+  const tb = document.getElementById('tbody'); tb.innerHTML='';
+  (d.items||[]).forEach(it=>{
+    const tr = document.createElement('tr');
+    tr.innerHTML = `
+      <td>${it.id}</td>
+      <td><input class="layui-input" data-f="site" data-id="${it.id}" value="${it.site||''}"></td>
+      <td><input class="layui-input" data-f="display_name" data-id="${it.id}" value="${it.display_name||''}"></td>
+      <td><input class="layui-input" data-f="title_xpath" data-id="${it.id}" value="${it.title_xpath||''}"></td>
+      <td><input class="layui-input" data-f="content_xpath" data-id="${it.id}" value="${it.content_xpath||''}"></td>
+      <td><input class="layui-input" data-f="headers_json" data-id="${it.id}" value="${it.headers_json||''}"></td>
+      <td>
+        <button class="layui-btn layui-btn-warm layui-btn-sm" data-action="parse" data-id="${it.id}">解析raw</button>
+        <button class="layui-btn layui-btn-normal layui-btn-sm" data-action="dup" data-id="${it.id}">复制</button>
+        <button class="layui-btn layui-btn-sm" data-action="save" data-id="${it.id}">保存</button>
+        <button class="layui-btn layui-btn-danger layui-btn-sm" data-action="del" data-id="${it.id}">删除</button>
+      </td>
+    `;
+    tb.appendChild(tr);
+  });
+}
+document.getElementById('btnAdd').onclick = async function(){
+  const site = document.getElementById('site').value.trim();
+  const display_name = document.getElementById('display_name').value.trim();
+  const title_xpath = document.getElementById('title_xpath').value.trim();
+  const content_xpath = document.getElementById('content_xpath').value.trim();
+  const headers_json = document.getElementById('headers_json').value.trim();
+  const headers_raw = document.getElementById('headers_raw').value.trim();
+  if(!site){ layer.msg('站点不能为空'); return; }
+  const r = await fetch('/admin/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({site, display_name, title_xpath, content_xpath, headers_json, headers_raw})});
+  const d = await r.json();
+  layer.msg(d.inserted? '新增成功':'新增失败');
+  loadRules();
+};
+document.getElementById('btnParse').onclick = async function(){
+  const text = document.getElementById('headers_raw').value.trim();
+  if(!text){ layer.msg('请粘贴原始headers'); return; }
+  const r = await fetch('/admin/rules/normalize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+  const d = await r.json();
+  document.getElementById('headers_json').value = d.headers_json || '';
+  layer.msg('已解析');
+};
+document.addEventListener('click', async function(e){
+  const btn = e.target.closest('button');
+  if(!btn) return;
+  const id = btn.dataset.id;
+  if(btn.dataset.action==='save'){
+    const inputs = Array.from(document.querySelectorAll(`input[data-id='${id}']`));
+    const payload = { id };
+    inputs.forEach(i=>payload[i.dataset.f] = i.value.trim());
+    const r = await fetch('/admin/rules/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json();
+    layer.msg(d.updated? '已保存':'未修改');
+  } else if(btn.dataset.action==='parse'){
+    const id = btn.dataset.id;
+    const area = document.createElement('div');
+    area.style = 'padding:12px;';
+    area.innerHTML = `<textarea id="raw_${id}" class="layui-textarea" style="width:100%;height:200px;" placeholder="粘贴原始headers"></textarea>
+                      <div style="margin-top:8px;"><button id="do_parse_${id}" class="layui-btn">解析</button></div>`;
+    layer.open({
+      type: 1,
+      title: '解析原始headers',
+      area: ['640px','360px'],
+      content: area.outerHTML,
+      success: function(){
+        const btn2 = document.getElementById(`do_parse_${id}`);
+        btn2.onclick = async function(){
+          const text = document.getElementById(`raw_${id}`).value.trim();
+          if(!text){ layer.msg('请粘贴原始headers'); return; }
+          const r = await fetch('/admin/rules/normalize', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({text})});
+          const d = await r.json();
+          const input = document.querySelector(`input[data-f='headers_json'][data-id='${id}']`);
+          input.value = d.headers_json || '';
+          layer.msg('已解析');
+        };
+      }
+    });
+  } else if(btn.dataset.action==='dup'){
+    const id = btn.dataset.id;
+    layer.prompt({title:'输入新站点域名', formType:0}, async function(value, index){
+      layer.close(index);
+      const site = (value||'').trim();
+      if(!site){ layer.msg('站点不能为空'); return; }
+      const r = await fetch('/admin/rules/duplicate', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, site})});
+      const d = await r.json();
+      if(d.inserted){ layer.msg('已复制'); loadRules(); } else { layer.msg(d.error||'复制失败'); }
+    });
+  } else if(btn.dataset.action==='del'){
+    const r = await fetch('/admin/rules/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+    const d = await r.json();
+    if(d.deleted){ layer.msg('已删除'); loadRules(); }
+  }
+});
+loadRules();
+</script>
+{% endblock %}

@@ -1,0 +1,55 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">舆情采集</div>
+  <div class="layui-card-body">
+    <form class="layui-form" id="crawlForm">
+      <div class="layui-form-item">
+        <div class="layui-inline">
+          <input type="text" id="keyword" required placeholder="输入关键字" class="layui-input" style="width:300px;">
+        </div>
+        <div class="layui-inline">
+          <input type="number" id="startPn" value="0" placeholder="起始pn(0/10/20...)" class="layui-input" style="width:140px;">
+        </div>
+        <div class="layui-inline">
+          <input type="number" id="pages" value="1" placeholder="页数" class="layui-input" style="width:100px;">
+        </div>
+        <div class="layui-inline">
+          <button type="submit" class="layui-btn">采集</button>
+        </div>
+        <div class="layui-inline" id="count"></div>
+      </div>
+    </form>
+    <table class="layui-table">
+      <thead><tr><th>标题</th><th>来源</th><th>摘要</th><th>封面</th><th>原始URL</th></tr></thead>
+      <tbody id="resultBody"></tbody>
+    </table>
+  </div>
+  <script>
+  document.getElementById('crawlForm').addEventListener('submit', async function(e){
+    e.preventDefault();
+    const q = document.getElementById('keyword').value.trim();
+    const pn = parseInt(document.getElementById('startPn').value || '0', 10);
+    const pages = parseInt(document.getElementById('pages').value || '1', 10);
+    if(!q) return;
+    const url = '/api/crawl?q=' + encodeURIComponent(q) + '&pn=' + pn + '&pages=' + pages;
+    const res = await fetch(url);
+    const data = await res.json();
+    document.getElementById('count').innerText = '结果数：' + (data.count || 0);
+    const body = document.getElementById('resultBody');
+    body.innerHTML = '';
+    (data.items || []).forEach(it => {
+      const tr = document.createElement('tr');
+      tr.innerHTML = `
+        <td>${it.title || ''}</td>
+        <td>${it.source || ''}</td>
+        <td style="max-width:420px;">${it.abstract || ''}</td>
+        <td>${it.cover_url ? `<img src="${it.cover_url}" style="max-height:40px;"/>` : ''}</td>
+        <td>${it.origin_url ? `<a href="${it.origin_url}" target="_blank">打开</a>` : ''}</td>
+      `;
+      body.appendChild(tr);
+    });
+  });
+  </script>
+</div>
+{% endblock %}

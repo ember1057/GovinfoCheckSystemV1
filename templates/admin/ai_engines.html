@@ -1,0 +1,112 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-card">
+  <div class="layui-card-header">AI引擎管理</div>
+  <div class="layui-card-body">
+    <div style="margin-bottom:12px;display:flex;gap:8px;flex-wrap:wrap;align-items:center;">
+      <input type="text" id="provider" placeholder="服务商名称" class="layui-input" style="width:180px;">
+      <input type="text" id="api_url" placeholder="API-URL" class="layui-input" style="width:280px;">
+      <input type="password" id="api_key" placeholder="API-Key" class="layui-input" style="width:240px;">
+      <input type="text" id="model_name" placeholder="模型名称" class="layui-input" style="width:200px;">
+      <select id="preset" class="layui-select" style="width:160px;">
+        <option value="openai">OpenAI</option>
+      </select>
+      <button class="layui-btn layui-btn-warm" id="btnAutofill">自动填充一个</button>
+      <button class="layui-btn" id="btnAdd">新增引擎</button>
+    </div>
+    <div id="grid" class="layui-row" style="gap:12px;display:flex;flex-wrap:wrap;"></div>
+  </div>
+</div>
+<script>
+function maskKey(k){ if(!k) return ''; const n = k.length; return n<=4? '****' : ('****' + k.slice(-4)); }
+async function loadEngines(){
+  const r = await fetch('/admin/ai_engines/list');
+  const d = await r.json();
+  const items = d.items||[];
+  const grid = document.getElementById('grid'); grid.innerHTML='';
+  items.forEach(it=>{
+    const card = document.createElement('div');
+    card.className = 'layui-card'; card.style = 'width:320px;';
+    card.innerHTML = `
+      <div class="layui-card-header" style="display:flex;justify-content:space-between;align-items:center;">
+        <span>${it.provider||''}</span>
+        <span class="layui-badge">${it.model_name||''}</span>
+      </div>
+      <div class="layui-card-body" style="display:flex;flex-direction:column;gap:8px;">
+        <div>URL：<input class="layui-input" data-f="api_url" data-id="${it.id}" value="${it.api_url||''}"></div>
+        <div>Key：<input class="layui-input" data-f="api_key" data-id="${it.id}" value="${it.api_key||''}" type="password" placeholder="${maskKey(it.api_key)}"></div>
+        <div>模型：<input class="layui-input" data-f="model_name" data-id="${it.id}" value="${it.model_name||''}"></div>
+        <div style="display:flex;gap:8px;">
+          <button class="layui-btn layui-btn-sm" data-action="save" data-id="${it.id}" data-provider="${it.provider||''}">保存</button>
+          <button class="layui-btn layui-btn-danger layui-btn-sm" data-action="del" data-id="${it.id}">删除</button>
+          <button class="layui-btn layui-btn-normal layui-btn-sm" data-action="chat" data-id="${it.id}">对话测试</button>
+        </div>
+      </div>`;
+    grid.appendChild(card);
+  });
+}
+document.getElementById('btnAdd').onclick = async function(){
+  const provider = document.getElementById('provider').value.trim();
+  const api_url = document.getElementById('api_url').value.trim();
+  const api_key = document.getElementById('api_key').value.trim();
+  const model_name = document.getElementById('model_name').value.trim();
+  if(!provider || !api_url || !model_name){ layer.msg('请完善信息'); return; }
+  const r = await fetch('/admin/ai_engines/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({provider, api_url, api_key, model_name})});
+  const d = await r.json();
+  layer.msg(d.inserted? '新增成功':'新增失败'); loadEngines();
+};
+document.getElementById('btnAutofill').onclick = function(){
+  const preset = document.getElementById('preset').value;
+  if(preset==='openai'){
+    document.getElementById('provider').value = 'OpenAI';
+    document.getElementById('api_url').value = 'https://api.openai.com/v1/chat/completions';
+    document.getElementById('model_name').value = 'gpt-4o-mini';
+  }
+};
+document.addEventListener('click', async function(e){
+  const btn = e.target.closest('button'); if(!btn) return;
+  const id = btn.dataset.id;
+  if(btn.dataset.action==='save'){
+    const provider = btn.dataset.provider;
+    const inputs = Array.from(document.querySelectorAll(`input[data-id='${id}']`));
+    const payload = { id, provider };
+    inputs.forEach(i=>payload[i.dataset.f] = i.value.trim());
+    const r = await fetch('/admin/ai_engines/save', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify(payload)});
+    const d = await r.json(); layer.msg(d.updated? '已保存':'未修改');
+  } else if(btn.dataset.action==='del'){
+    const r = await fetch('/admin/ai_engines/delete', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id})});
+    const d = await r.json(); if(d.deleted){ layer.msg('已删除'); loadEngines(); }
+  } else if(btn.dataset.action==='chat'){
+    const id = btn.dataset.id;
+    const box = document.createElement('div');
+    box.style = 'padding:12px;display:flex;flex-direction:column;gap:8px;';
+    box.innerHTML = `<div id="chat_msgs" style="height:300px;overflow:auto;border:1px solid #eee;padding:8px;"></div>
+                     <div style="display:flex;gap:8px;">
+                       <input type="text" id="chat_input" class="layui-input" placeholder="输入消息">
+                       <button class="layui-btn" id="chat_send">发送</button>
+                     </div>`;
+    layer.open({
+      type:1, title:'模型对话测试', area:['640px','480px'], content: box.outerHTML, success: function(){
+        const msgs = [{role:'system', content:'You are a helpful assistant.'}];
+        function render(){
+          const el = document.getElementById('chat_msgs');
+          el.innerHTML = msgs.map(m=>`<div style="margin:6px 0;"><span class="layui-badge ${m.role==='user'?'layui-bg-blue':'layui-bg-green'}">${m.role}</span> <span style="margin-left:6px;">${(m.content||'').replace(/[<>]/g, c=>({'<':'&lt;','>':'&gt;'}[c]))}</span></div>`).join('');
+          el.scrollTop = el.scrollHeight;
+        }
+        render();
+        document.getElementById('chat_send').onclick = async function(){
+          const inp = document.getElementById('chat_input');
+          const txt = inp.value.trim(); if(!txt) return;
+          msgs.push({role:'user', content: txt}); render(); inp.value='';
+          const r = await fetch('/admin/ai_engines/chat', {method:'POST', headers:{'Content-Type':'application/json'}, body: JSON.stringify({id, messages: msgs})});
+          const d = await r.json();
+          if(d.reply){ msgs.push({role:'assistant', content: d.reply}); } else { msgs.push({role:'assistant', content: '[错误] '+(d.error||'未知错误')}); }
+          render();
+        };
+      }
+    });
+  }
+});
+loadEngines();
+</script>
+{% endblock %}

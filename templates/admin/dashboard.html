@@ -1,0 +1,15 @@
+{% extends 'base.html' %}
+{% block content %}
+<div class="layui-row">
+  <div class="layui-col-md12">
+    <div class="layui-card">
+      <div class="layui-card-header">后台管理</div>
+      <div class="layui-card-body">
+        <a class="layui-btn" href="{{ url_for('admin.users') }}">用户管理</a>
+        <a class="layui-btn" href="{{ url_for('admin.settings') }}">系统设置</a>
+      </div>
+    </div>
+  </div>
+</div>
+{% endblock %}
+
